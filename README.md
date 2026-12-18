@@ -19,5 +19,6 @@ make up                 # MinIO (S3-compatible) + Postgres
 
 ## Data
 
-All data comes from the public USAspending.gov API and bulk files (no authentication, public
-domain). No employer or non-public data is used. Data files are never committed.
+All data comes from the public USAspending.gov API and bulk files (no authentication, published by the Bureau of the Fiscal Service, with no license stated in the catalog). No employer or non-public data is used. Data files are never committed.
+
+[Source Data Notes](docs/source-data-notes.md)

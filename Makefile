@@ -1,4 +1,4 @@
-.PHONY: help install lint format test discover discover-sizes up down logs check-env download
+.PHONY: help install lint format test discover discover-sizes up down logs check-env download convert
 
 PY := .venv/bin/python
 PIP := .venv/bin/pip
@@ -11,6 +11,7 @@ help:
 	@echo "make discover       - list USAspending archive files for DHS and Treasury"
 	@echo "make discover-sizes - list USAspending archive files for DHS and Treasury, with sizes"
 	@echo "make up/down        - start/stop the local Docker stack (MinIO, Postgres)"
+	@echo "make convert        - convert the data to parquet"
 
 check-env:
 	@test -x $(PY) || (echo "Create the venv first: python3.12 -m venv .venv" && exit 1)
@@ -49,3 +50,6 @@ logs:
 
 download: check-env
 	$(PY) -m ingestion.download_files $(ARGS)
+
+convert: check-env
+	$(PY) -m ingestion.convert_to_parquet $(ARGS)
