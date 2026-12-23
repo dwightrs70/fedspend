@@ -1,0 +1,47 @@
+version: 2
+
+models:
+  - name: stg_assistance_transactions
+    description: Typed view over every assistance row in every archive file and snapshot.
+    columns:
+      - name: transaction_key
+        data_tests: [not_null]
+      - name: snapshot_date
+        data_tests: [not_null]
+      - name: archive_file_kind
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["full", "delta"]
+
+  - name: stg_contracts_transactions
+    description: Typed view over every contracts row in every archive file and snapshot.
+    columns:
+      - name: transaction_key
+        data_tests: [not_null]
+      - name: snapshot_date
+        data_tests: [not_null]
+      - name: archive_file_kind
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["full", "delta"]
+
+  - name: int_assistance_current
+    description: >
+      Current state of assistance transactions: latest Full per fiscal year, plus provisional
+      Delta rows for years with no Full file.
+    columns:
+      - name: transaction_key
+        data_tests: [not_null, unique]
+
+  - name: int_contracts_current
+    description: >
+      Current state of contract transactions: latest Full per fiscal year, plus provisional
+      Delta rows for years with no Full file.
+    columns:
+      - name: transaction_key
+        data_tests: [not_null, unique]
+
+  - name: snapshot_row_churn
+    description: Rows added and removed between consecutive snapshots of each archive file.

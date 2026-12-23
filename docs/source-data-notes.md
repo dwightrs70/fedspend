@@ -1,7 +1,7 @@
 # Source data notes: USAspending Award Data Archive
 
 Working notes on how the source behaves, what we observed, and the design decisions that follow.
-Last updated 2026-12-17. Evidence comes from two monthly snapshots (2026-11-06 and 2026-12-06).
+Last updated 2026-12-18. Evidence comes from two monthly snapshots (2026-11-06 and 2026-12-06).
 
 **Scope caveat:** most row-level findings below come from a single slice, DHS assistance (grants and
 similar), mainly FY2026 and FY2027. They have not yet been checked against contracts or Treasury
@@ -28,7 +28,7 @@ files. Treat them as observations about that slice until we verify otherwise.
 | 1 | Each snapshot lists one Full file per fiscal year plus one `FY(All)` Delta per agency and type. | Discovery CSVs for both snapshots. | High |
 | 2 | The 2026-11-06 snapshot files became unreachable (HTTP 403) while 2026-12-06 files on the same connection worked. This is consistent with each snapshot replacing the last. | Direct tests of several Nov 6 URLs (FY2023, FY2026, FY2027) versus a Dec 6 URL. | Medium: only a few files tested |
 | 3 | The Dec 6 listing has no FY2027 Full files (the Nov 6 listing did). The API returns only the Delta for FY2027. | API responses for all four agency/type pairs. | High |
-| 4 | Full files, Nov to Dec (DHS assistance, FY2026): 63,980 to 67,131 rows; 3,151 added; none removed. | Row-level comparison. | High (this slice) |
+| 4 | Full files, Nov to Dec (DHS assistance, FY2026): 63,980 to 67,131 rows; 3,151 added; none removed. Net row counts for other closed years: contracts gain a few late rows (DHS FY2024 +1, FY2025 +5, FY2026 +65; Treasury FY2026 +159) and Treasury FY2025 contracts lost one net row, so removals do happen in Full files. Assistance FY2024 and FY2025 had no net change. | Row-level comparison (DHS assistance); row counts from the converter run (others). | High for the counts; gross adds and removals unknown for the net figures |
 | 5 | 43,584 existing rows (68%) changed between snapshots, mostly award-level totals repeated on every transaction row (outlays, obligated amount, COVID and IIJA supplemental amounts, funding account lists). `last_modified_date` did **not** change when they did. | Column-level comparison of 116 columns. | High (this slice) |
 | 6 | Recipient names change between snapshots (6 rows for `recipient_name`, 1,183 for `recipient_parent_name`). | Same comparison. | High (this slice) |
 | 7 | Within one snapshot, every row shared by the Full and the Delta is identical in all columns. | 38,909 rows (Nov) and 65,610 rows (Dec) compared. | High (this slice) |
@@ -39,6 +39,9 @@ files. Treat them as observations about that slice until we verify otherwise.
 | 12 | FY2027 rows can vanish from the Delta between snapshots: 940 of 4,976 Nov rows (19%) are absent in Dec, versus 191 of 38,909 (0.5%) for FY2026. 893 of the 940 share one action date (2026-10-12). Only 29 (3%) have a look-alike under a different key, so re-keying does not explain it. None was flagged `D`. | Anti-join and look-alike tests. | High for the counts; cause unknown |
 | 13 | The Dec Delta carries FY2027 rows from the start of the year (action dates from 2026-10-01), so it is cumulative for the current year. | Min and max action dates. | High (this slice) |
 | 14 | Request bursts were blocked: 13 files returned 403 and were later fetched manually from another connection. The cause (rate limiting or IP blocking) is not established. | Downloader output. | Low on cause |
+| 15 | Delta size swings from month to month: Nov to Dec row counts grew 7.5x (Treasury assistance), 3.3x (Treasury contracts), 7.1x (DHS contracts) and 1.4x (DHS assistance). This is not a steady monthly increment. | Converter row counts for all four Delta files in both snapshots. | High |
+| 16 | The contracts Delta carries two columns the Full files lack: `correction_delete_ind` and `agency_id` (the assistance Delta adds only the indicator). The raw layer keeps both; staging ignores `agency_id`. | Column comparison of converted Parquet. | High |
+| 17 | Row volumes show breaks that matter for forecasting (row counts, not dollars): DHS contracts FY2017 has 155,480 rows versus 78,102 in FY2018 and 53,000 to 67,000 afterwards; DHS assistance steps up in FY2020 (86,298 versus 46,667) and spikes in FY2025 (194,952 versus 77,609 in FY2024); Treasury assistance goes 964 (FY2019), 4,377 (FY2020), 19,205 (FY2021). Causes not investigated. | Converter row counts. | High for the counts; causes unknown |
 
 **Where the website text and our data disagree:** the Delta is described as holding only
 changes since last month. We see a large, growing, award-level set that includes unchanged rows.
@@ -65,7 +68,8 @@ internal update timestamp we cannot see in the files. This is an untested hypoth
 8. **Types:** the raw layer stays all text; typing and validation happen in dbt staging. Treasury's
    2026 data standards notes mention an assistance-type rule change effective 2026-10-01, so
    FY2027 may have different allowed values. Not yet examined.
-9. **Pipeline checks:** an expected-files test (every agency, type, and closed fiscal year must be
+9. **Staging assumes at least one Delta file has been converted,** because Deltas supply `correction_delete_ind`.
+10. **Pipeline checks:** an expected-files test (every agency, type, and closed fiscal year must be
    present in a snapshot) and a freshness check against the snapshot date.
 
 ## 4. Open questions
