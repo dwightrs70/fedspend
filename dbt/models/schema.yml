@@ -45,3 +45,71 @@ models:
 
   - name: snapshot_row_churn
     description: Rows added and removed between consecutive snapshots of each archive file.
+
+  - name: dim_date
+    description: One row per day from 2012-10-01 to 2028-09-30, with federal fiscal calendar fields.
+    columns:
+      - name: date_day
+        data_tests: [not_null, unique]
+
+  - name: dim_agency
+    description: Awarding agency and sub-agency combinations in the current-state data.
+    columns:
+      - name: agency_key
+        data_tests: [not_null, unique]
+
+  - name: dim_recipient
+    description: >
+      Recipients with Type 2 history built from snapshots. valid_from is the snapshot where a
+      value was first observed (not the real-world change date).
+    columns:
+      - name: recipient_key
+        data_tests: [not_null, unique]
+      - name: recipient_id
+        data_tests: [not_null]
+
+  - name: dim_award
+    description: One row per award. Award-level totals live in fct_award_snapshots.
+    columns:
+      - name: award_key
+        data_tests: [not_null, unique]
+
+  - name: fct_transactions
+    description: >
+      Transaction-grain fact for the current state. Measure is the transaction's own
+      federal_action_obligation. Rows with is_provisional come from a Delta file because no
+      Full file exists yet for their fiscal year.
+    columns:
+      - name: transaction_key
+        data_tests: [not_null, unique]
+      - name: award_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_award')
+                field: award_key
+      - name: agency_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_agency')
+                field: agency_key
+      - name: recipient_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_recipient')
+                field: recipient_key
+      - name: action_date
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+
+  - name: fct_award_snapshots
+    description: >
+      Periodic snapshot fact (award x snapshot) preserving award-level obligated and outlaid
+      totals, which change every month and are not available for past snapshots from the source.

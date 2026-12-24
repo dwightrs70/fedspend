@@ -27,3 +27,5 @@ models:
       +materialized: table
     ops:
       +materialized: table
+    marts:
+      +materialized: table
