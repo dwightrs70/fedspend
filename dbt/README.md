@@ -15,6 +15,7 @@ make dbt-docs      # generate and serve the docs site
 | staging (views) | `stg_assistance_transactions`, `stg_contracts_transactions`, `stg_archive_files` | Type the raw text columns; one row per transaction per archive file and snapshot. |
 | intermediate (tables) | `int_assistance_current`, `int_contracts_current` | Current state: latest Full per fiscal year; provisional Delta rows for years with no Full. Rule documented in `macros/current_state.sql` and `docs/source-data-notes.md`. |
 | ops (tables) | `snapshot_row_churn` | Rows added/removed between consecutive snapshots of each archive file. |
+| marts (tables) | `fct_transactions`, `fct_award_snapshots`, `dim_award`, `dim_recipient` (Type 2), `dim_agency`, `dim_date` | Star schema; see `docs/data-model.md`. |
 
 ## Tests worth knowing
 

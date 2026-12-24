@@ -1,0 +1,50 @@
+# Data model
+
+A star schema over the current state of DHS and Treasury award transactions, plus a periodic
+snapshot fact that preserves award-level totals by snapshot.
+
+```mermaid
+erDiagram
+    fct_transactions }o--|| dim_award : award_key
+    fct_transactions }o--|| dim_agency : agency_key
+    fct_transactions }o--o| dim_recipient : recipient_key
+    fct_transactions }o--o| dim_date : action_date
+    fct_award_snapshots }o--|| dim_award : award_key
+    dim_recipient ||--o{ dim_recipient : "versions (Type 2)"
+```
+
+## Grain and meaning
+
+| Model | Grain | Notes |
+|---|---|---|
+| `fct_transactions` | One row per transaction in the current state | Measure: the transaction's own `federal_action_obligation`. `is_provisional` marks rows from a Delta file because no Full file exists yet for that fiscal year (currently FY2027). |
+| `fct_award_snapshots` | One row per award per archive snapshot | Preserves award-level obligated and outlaid totals, which change monthly and are only available for past months because we keep every snapshot. |
+| `dim_award` | One row per award | Latest attributes by action date; first/last action dates; transaction count. No totals (see above). |
+| `dim_recipient` | One row per recipient version (Type 2) | `valid_from` is the snapshot where a name or parent name was first observed, not the real-world change date. Recipients without a UEI are keyed by upper-cased name and cannot show name changes. |
+| `dim_agency` | One row per awarding agency + sub-agency name | Matched on names as reported. |
+| `dim_date` | One row per calendar day, 2012-10-01 to 2028-09-30 | Federal fiscal calendar (the year starts Oct 1). |
+
+## Why award totals are not on the transaction fact
+
+In the source, award-level columns (`total_obligated_amount`, outlays, supplemental amounts) repeat on
+every transaction row of an award. Summing them over transactions multiplies them by the number of
+rows. Dollars are therefore measured at transaction grain, and award totals are read from
+`fct_award_snapshots` (one value per award per snapshot).
+
+## Current-state rule (see `dbt/macros/current_state.sql`)
+
+For each agency and fiscal year, use the Full file from the latest snapshot that has one. For fiscal
+years after the latest Full year, use the latest Delta and flag rows as provisional. Rows flagged `D`
+are excluded. Background and evidence: `docs/source-data-notes.md`.
+
+## Tests that guard the model
+
+- Unique, not-null and relationship tests on every key.
+- `assert_fct_obligations_match_current_state`: row counts and obligation totals in the fact equal
+  the current-state models.
+- `assert_one_current_version_per_recipient`: one current row per recipient and no overlapping
+  versions.
+- `assert_award_snapshot_grain_is_unique` and `assert_award_totals_consistent_within_snapshot`
+  (warning): award totals agree with themselves within a snapshot.
+- `assert_expected_full_files_in_latest_snapshot` and `assert_full_file_removals_within_threshold`
+  (warning): pipeline-level completeness and churn checks.
