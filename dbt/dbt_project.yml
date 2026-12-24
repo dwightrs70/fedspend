@@ -1,0 +1,29 @@
+name: fedspend
+version: "0.1.0"
+config-version: 2
+profile: fedspend
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # Where ingestion.convert_to_parquet writes the raw layer (relative to this folder).
+  raw_parquet_dir: "../data/raw_parquet"
+  # What a complete snapshot should contain (used by the expected-files test).
+  expected_agencies: ["070", "020"]
+  expected_award_types: ["contracts", "assistance"]
+  expected_first_fiscal_year: 2017
+  expected_last_closed_fiscal_year: 2026
+  # A Full file losing more than this share of its rows between snapshots raises a warning.
+  max_full_removed_share: 0.01
+
+models:
+  fedspend:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: table
+    ops:
+      +materialized: table

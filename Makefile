@@ -1,4 +1,4 @@
-.PHONY: help install lint format test discover discover-sizes up down logs check-env download convert
+.PHONY: help install lint format test discover discover-sizes up down logs check-env download convert dbt-build dbt-docs
 
 PY := .venv/bin/python
 PIP := .venv/bin/pip
@@ -53,3 +53,9 @@ download: check-env
 
 convert: check-env
 	$(PY) -m ingestion.convert_to_parquet $(ARGS)
+
+dbt-build: check-env
+	cd dbt && ../.venv/bin/dbt build --profiles-dir .
+
+dbt-docs: check-env
+	cd dbt && ../.venv/bin/dbt docs generate --profiles-dir . && ../.venv/bin/dbt docs serve --profiles-dir .

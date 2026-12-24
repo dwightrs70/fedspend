@@ -1,0 +1,10 @@
+# Committed on purpose: it contains no secrets (DuckDB is a local file).
+fedspend:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('FEDSPEND_DUCKDB_PATH', '../data/fedspend.duckdb') }}"
+      threads: 4
+      settings:
+        memory_limit: 8GB
