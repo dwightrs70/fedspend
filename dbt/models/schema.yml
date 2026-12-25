@@ -113,3 +113,20 @@ models:
     description: >
       Periodic snapshot fact (award x snapshot) preserving award-level obligated and outlaid
       totals, which change every month and are not available for past snapshots from the source.
+
+  - name: mart_monthly_obligations
+    description: >
+      Monthly net, gross and de-obligated dollars by awarding agency and award type, zero-filled.
+      Input series for forecasting. Months with is_provisional are not final; the most recent
+      months (see months_before_snapshot) are incomplete because actions are reported late.
+    columns:
+      - name: month_start
+        data_tests: [not_null]
+      - name: agency_code
+        data_tests: [not_null]
+      - name: award_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["contracts", "assistance"]
