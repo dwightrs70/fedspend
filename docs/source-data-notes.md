@@ -1,7 +1,7 @@
 # Source data notes: USAspending Award Data Archive
 
 Working notes on how the source behaves, what we observed, and the design decisions that follow.
-Last updated 2026-12-18. Evidence comes from two monthly snapshots (2026-11-06 and 2026-12-06).
+Last updated 2026-12-19. Evidence comes from two monthly snapshots (2026-11-06 and 2026-12-06).
 
 **Scope caveat:** most row-level findings below come from a single slice, DHS assistance (grants and
 similar), mainly FY2026 and FY2027. They have not yet been checked against contracts or Treasury
@@ -42,6 +42,8 @@ files. Treat them as observations about that slice until we verify otherwise.
 | 15 | Delta size swings from month to month: Nov to Dec row counts grew 7.5x (Treasury assistance), 3.3x (Treasury contracts), 7.1x (DHS contracts) and 1.4x (DHS assistance). This is not a steady monthly increment. | Converter row counts for all four Delta files in both snapshots. | High |
 | 16 | The contracts Delta carries two columns the Full files lack: `correction_delete_ind` and `agency_id` (the assistance Delta adds only the indicator). The raw layer keeps both; staging ignores `agency_id`. | Column comparison of converted Parquet. | High |
 | 17 | Row volumes show breaks that matter for forecasting (row counts, not dollars): DHS contracts FY2017 has 155,480 rows versus 78,102 in FY2018 and 53,000 to 67,000 afterwards; DHS assistance steps up in FY2020 (86,298 versus 46,667) and spikes in FY2025 (194,952 versus 77,609 in FY2024); Treasury assistance goes 964 (FY2019), 4,377 (FY2020), 19,205 (FY2021). Causes not investigated. | Converter row counts. | High for the counts; causes unknown |
+| 18 | Contract award totals (`total_dollars_obligated`) differ between rows of the same award within one snapshot for 15% (Dec 6) to 23% (Nov 6) of awards, and one award has 178 distinct values. The value on a row matches the award's cumulative obligation as of that row's `last_modified_date`. The row with the latest `last_modified_date` equals the sum of the award's visible transaction obligations for 92.7% of inconsistent awards in the Dec 6 snapshot (91.6% for the latest action date, 38.7% for the maximum). Assistance totals were identical on every row (0 of 518,419 award-snapshots). | Award-level comparisons; two worked examples. The Nov 6 percentages are not meaningful because that snapshot only has FY2024 to FY2026 Full files. | High for the pattern; the "as of last modification" reading is an inference |
+| 19 | Total columns are often empty: `total_dollars_obligated` is NULL on 10.7% of current-state contract rows; the outlaid total is NULL on 67.2% of contract rows and 32.1% of assistance rows. | Current-state models. | High |
 
 **Where the website text and our data disagree:** the Delta is described as holding only
 changes since last month. We see a large, growing, award-level set that includes unchanged rows.
@@ -58,8 +60,9 @@ internal update timestamp we cannot see in the files. This is an untested hypoth
 3. **FY2027 (no Full file): use the latest Delta and mark it provisional.** Keep each snapshot's
    version, and add a churn model that records rows present in one snapshot and absent in the
    next, with a data quality test on the rate.
-4. **Transaction grain for facts; award-level totals live in an award table.** Award totals repeat
-   on every transaction row, so summing them across rows multiplies them.
+4. **Transaction grain for facts; award-level totals live in an award snapshot table.** Award totals sit
+   on every transaction row, so summing them across rows multiplies them. For contracts the total
+   varies by row, so the value from the most recently modified row is used (observation 18).
 5. **Snapshot-dated award totals.** Outlays change every month and old snapshots disappear, so
    keeping them preserves an outlay history we could not rebuild.
 6. **Recipient dimension is Type 2.** Names change between snapshots (observation 6).
