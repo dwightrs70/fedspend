@@ -1,4 +1,4 @@
-.PHONY: help install lint format test discover discover-sizes up down logs check-env download convert dbt-build dbt-docs
+.PHONY: help install lint format test discover discover-sizes up down logs check-env download convert dbt-build dbt-docs forecast
 
 PY := .venv/bin/python
 PIP := .venv/bin/pip
@@ -59,3 +59,6 @@ dbt-build: check-env
 
 dbt-docs: check-env
 	cd dbt && ../.venv/bin/dbt docs generate --profiles-dir . && ../.venv/bin/dbt docs serve --profiles-dir .
+
+forecast: check-env
+	$(PY) -m ml.forecasting.run_backtest $(ARGS)
