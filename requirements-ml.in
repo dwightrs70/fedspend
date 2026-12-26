@@ -1,0 +1,6 @@
+duckdb
+pandas
+pyarrow
+statsmodels
+scikit-learn
+mlflow

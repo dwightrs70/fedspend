@@ -1,4 +1,7 @@
 -r requirements-ingestion.in
+-r requirements-dbt.in
+-r requirements-ml.in
+
 pytest
 pytest-cov
 ruff
