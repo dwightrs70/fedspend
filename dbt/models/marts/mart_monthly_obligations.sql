@@ -12,6 +12,9 @@
 --   * months_before_snapshot: recent months are incomplete because actions are reported late
 --     (closed fiscal years kept gaining rows between snapshots). Drop the last few months.
 --   * Rows with a NULL action_date are excluded.
+--   * Large transactions (absolute amount >= var large_transaction_threshold_usd, default $250M)
+--     are split out: net_obligations_excl_large is the series without them. A fixed nominal
+--     threshold means more transactions qualify as prices and budgets grow.
 with base as (
     select
         cast(date_trunc('month', f.action_date) as date) as month_start,
@@ -52,6 +55,15 @@ monthly as (
         sum(obligation) filter (where obligation < 0)        as deobligations,
         count(*)                                             as n_transactions,
         count(*) filter (where obligation < 0)               as n_deobligation_transactions,
+        sum(obligation) filter (
+            where abs(obligation) < {{ var('large_transaction_threshold_usd') }}
+        )                                                    as net_excl_large,
+        sum(obligation) filter (
+            where abs(obligation) >= {{ var('large_transaction_threshold_usd') }}
+        )                                                    as net_large,
+        count(*) filter (
+            where abs(obligation) >= {{ var('large_transaction_threshold_usd') }}
+        )                                                    as n_large_transactions,
         bool_or(is_provisional)                              as is_provisional
     from base
     group by month_start, agency_code, award_type
@@ -74,6 +86,9 @@ select
     coalesce(m.deobligations, 0)                             as deobligations,
     coalesce(m.n_transactions, 0)                            as n_transactions,
     coalesce(m.n_deobligation_transactions, 0)               as n_deobligation_transactions,
+    coalesce(m.net_excl_large, 0)                            as net_obligations_excl_large,
+    coalesce(m.net_large, 0)                                 as net_large_obligations,
+    coalesce(m.n_large_transactions, 0)                      as n_large_transactions,
     coalesce(m.is_provisional, false)                        as is_provisional,
     s.latest_snapshot_date,
     date_diff('month', g.month_start, date_trunc('month', s.latest_snapshot_date))

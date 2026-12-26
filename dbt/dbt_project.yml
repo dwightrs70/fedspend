@@ -18,6 +18,9 @@ vars:
   expected_last_closed_fiscal_year: 2026
   # A Full file losing more than this share of its rows between snapshots raises a warning.
   max_full_removed_share: 0.01
+  # Transactions at or above this absolute amount (USD) count as 'large' in the monthly mart.
+  # Fixed in advance (not tuned on forecast results) for the large-transaction ablation.
+  large_transaction_threshold_usd: 250000000
 
 models:
   fedspend:
