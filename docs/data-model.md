@@ -22,6 +22,7 @@ erDiagram
 | `dim_award` | One row per award | Latest attributes by action date; first/last action dates; transaction count. No totals (see above). |
 | `dim_recipient` | One row per recipient version (Type 2) | `valid_from` is the snapshot where a name or parent name was first observed, not the real-world change date. Recipients without a UEI are keyed by upper-cased name and cannot show name changes. |
 | `dim_agency` | One row per awarding agency + sub-agency name | Matched on names as reported. |
+| `mart_monthly_obligations` | One row per month x agency x award type (zero-filled) | Net, gross and de-obligated dollars from transaction-level obligations; the input series for forecasting. Flags `is_provisional` months and `months_before_snapshot` (recent months are incomplete because of late reporting). Also splits out large transactions (absolute amount at or above the `large_transaction_threshold_usd` var, default $250M): `net_obligations_excl_large`, `net_large_obligations`, `n_large_transactions`. |
 | `dim_date` | One row per calendar day, 2012-10-01 to 2028-09-30 | Federal fiscal calendar (the year starts Oct 1). |
 
 ## Why award totals are not on the transaction fact
@@ -58,5 +59,8 @@ are excluded. Background and evidence: `docs/source-data-notes.md`.
   versions.
 - `assert_award_snapshot_grain_is_unique`, and `assert_award_totals_consistent_within_snapshot`
   (warning, assistance only): assistance award totals agree with themselves within a snapshot.
+- `assert_monthly_core_plus_large_equals_net`: splitting out large transactions loses no dollars.
+- `assert_monthly_obligations_match_fact` and `assert_monthly_obligations_grain_is_unique`: the mart accounts
+  for every dated dollar in the fact table, one row per month, agency and award type.
 - `assert_expected_full_files_in_latest_snapshot` and `assert_full_file_removals_within_threshold`
   (warning): pipeline-level completeness and churn checks.

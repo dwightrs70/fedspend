@@ -138,5 +138,84 @@ class GradientBoosting:
         return np.sinh(model.predict(np.array(rows))) * scale
 
 
+class ETSSmeared:
+    """EXPLORATORY. ETS on the asinh scale with a smearing correction to restore the mean.
+
+    Back-transforming a forecast from a transformed scale gives roughly the median, which is
+    below the mean for right-skewed series. Smearing averages sinh(forecast + e) over the model's
+    in-sample residuals e (Duan's smearing estimator, adapted to asinh).
+    """
+
+    name = "ets_damped_asinh_smeared"
+
+    def __init__(self) -> None:
+        self.fallbacks = 0
+
+    def forecast(self, train: pd.Series, horizon: int) -> np.ndarray:
+        values = train.to_numpy(dtype=float)
+        scale = max(float(np.median(np.abs(values))), 1e-9)
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                fit = ExponentialSmoothing(
+                    np.arcsinh(values / scale),
+                    trend="add",
+                    damped_trend=True,
+                    seasonal="add",
+                    seasonal_periods=12,
+                    initialization_method="estimated",
+                ).fit()
+                point = np.asarray(fit.forecast(horizon))
+                residuals = np.asarray(fit.resid, dtype=float)
+                residuals = residuals[np.isfinite(residuals)]
+                result = np.sinh(point[:, None] + residuals[None, :]).mean(axis=1) * scale
+            if not np.all(np.isfinite(result)):
+                raise ValueError("non-finite forecast")
+            return result
+        except Exception:
+            self.fallbacks += 1
+            return SeasonalNaive().forecast(train, horizon)
+
+
+class ETSRaw:
+    """EXPLORATORY. Damped-trend additive-seasonal Holt-Winters on the raw dollar scale.
+
+    No transform, so the forecast is a mean by construction; it can go negative and ignores that
+    seasonal swings grow with the level.
+    """
+
+    name = "ets_damped_raw"
+
+    def __init__(self) -> None:
+        self.fallbacks = 0
+
+    def forecast(self, train: pd.Series, horizon: int) -> np.ndarray:
+        values = train.to_numpy(dtype=float)
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                fit = ExponentialSmoothing(
+                    values,
+                    trend="add",
+                    damped_trend=True,
+                    seasonal="add",
+                    seasonal_periods=12,
+                    initialization_method="estimated",
+                ).fit()
+                result = np.asarray(fit.forecast(horizon), dtype=float)
+            if not np.all(np.isfinite(result)):
+                raise ValueError("non-finite forecast")
+            return result
+        except Exception:
+            self.fallbacks += 1
+            return SeasonalNaive().forecast(train, horizon)
+
+
 def default_models() -> list:
+    """The frozen model set. Do not change these after looking at test-fold results."""
     return [SeasonalNaive(), SeasonalShare(3), ETS(), GradientBoosting()]
+
+
+def exploratory_models() -> list:
+    """Variants added after seeing the first results; reported separately and labelled as such."""
+    return [ETSSmeared(), ETSRaw()]
